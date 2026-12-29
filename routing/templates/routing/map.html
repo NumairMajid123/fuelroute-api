@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Route {{ p.start.label }} → {{ p.finish.label }}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  html,body{height:100%;margin:0;font-family:system-ui,sans-serif}
+  #map{position:absolute;inset:0 0 0 340px}
+  #panel{position:absolute;top:0;bottom:0;left:0;width:340px;overflow:auto;padding:16px;box-sizing:border-box;border-right:1px solid #ddd}
+  h1{font-size:16px;margin:0 0 4px} .muted{color:#666;font-size:13px}
+  .total{font-size:26px;font-weight:700;margin:10px 0 2px}
+  ol{padding-left:20px} li{margin-bottom:10px;font-size:13px}
+  .pin{background:#d9480f;color:#fff;border-radius:50%;width:26px;height:26px;line-height:26px;text-align:center;font-weight:700;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+  .end{background:#1971c2}
+  @media(max-width:700px){#map{inset:240px 0 0 0}#panel{width:auto;right:0;bottom:auto;height:240px;border:0}}
+</style>
+</head>
+<body>
+<div id="panel">
+  <h1>{{ p.start.label }} → {{ p.finish.label }}</h1>
+  <div class="muted">{{ p.route.distance_miles }} mi · {{ p.route.duration_hours }} h driving · {{ p.vehicle.mpg|floatformat:0 }} mpg · {{ p.vehicle.range_miles|floatformat:0 }} mi range</div>
+  <div class="total">${{ p.fuel_summary.total_fuel_cost_usd }}</div>
+  <div class="muted">total fuel cost · {{ p.fuel_summary.total_gallons_burned }} gal burned</div>
+  <h3 style="margin-top:18px">Fuel stops ({{ p.fuel_stops|length }})</h3>
+  {% if not p.fuel_stops %}<p class="muted">Within range of a full tank — no stop needed.</p>{% endif %}
+  <ol>
+  {% for s in p.fuel_stops %}
+    <li><b>{{ s.station.name }}</b><br>{{ s.station.city }}, {{ s.station.state }} · mile {{ s.route_mile }}<br>
+    ${{ s.price_per_gallon }}/gal · {{ s.gallons_purchased }} gal = <b>${{ s.cost_usd }}</b></li>
+  {% endfor %}
+  </ol>
+</div>
+<div id="map"></div>
+{{ p.map.geojson|json_script:"geo" }}
+<script id="tiles" type="application/json">{"url": "{{ tile_url|escapejs }}", "attribution": "{{ tile_attribution|escapejs }}"}</script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const geo = JSON.parse(document.getElementById('geo').textContent);
+const map = L.map('map').setView([39.5, -98.35], 4);   // sensible fallback until we fit the route
+const tiles = JSON.parse(document.getElementById('tiles').textContent);
+L.tileLayer(tiles.url, {maxZoom: 19, referrerPolicy: 'origin', attribution: tiles.attribution}).addTo(map);
+const icon = (t, cls) => L.divIcon({className: '', html: `<div class="pin ${cls||''}">${t}</div>`, iconSize: [26, 26], iconAnchor: [13, 13]});
+let routeLine = null;
+for (const f of geo.features) {
+  const k = f.properties.kind, g = f.geometry;
+  if (k === 'route') {
+    routeLine = L.polyline(g.coordinates.map(c => [c[1], c[0]]), {color: '#1c7ed6', weight: 5, opacity: .85}).addTo(map);
+  } else {
+    const p = f.properties;
+    L.marker([g.coordinates[1], g.coordinates[0]], {icon: k === 'fuel_stop' ? icon(p.stop) : icon(k === 'start' ? 'A' : 'B', 'end')})
+      .addTo(map)
+      .bindPopup(k === 'fuel_stop'
+        ? `<b>Stop ${p.stop}: ${p.name}</b><br>${p.city}, ${p.state}<br>Mile ${p.route_mile}<br>$${p.price_per_gallon}/gal · ${p.gallons} gal = $${p.cost_usd}`
+        : `<b>${k === 'start' ? 'Start' : 'Finish'}</b><br>${p.label}`);
+  }
+}
+function fit() { map.invalidateSize(); if (routeLine) map.fitBounds(routeLine.getBounds(), {padding: [40, 40]}); }
+fit();
+window.addEventListener('load', fit);      // re-fit once layout/CSS has settled
+window.addEventListener('resize', fit);
+</script>
+</body>
+</html>
