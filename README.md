@@ -14,10 +14,10 @@ cost-optimal fuel stops along it (500-mile range), the total fuel spend (10 MPG)
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python manage.py runserver            # http://127.0.0.1:8000
-python -m pytest                      # 187 tests
+python -m pytest                      # 188 tests
 ```
 
-Optional env vars: `OSRM_BASE_URL` (default public demo server – use your own instance in production),
+Optional env vars: `MAP_TILE_URL` (map tiles, default keyless Esri), `OSRM_BASE_URL` (default public demo server – use your own instance in production),
 `NOMINATIM_URL`, `FUELROUTE_USER_AGENT`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`.
 No internet? `python scripts/mock_osrm.py` + `OSRM_BASE_URL=http://127.0.0.1:5001` serves a fake road.
 
@@ -26,7 +26,7 @@ No internet? `python scripts/mock_osrm.py` + `OSRM_BASE_URL=http://127.0.0.1:500
 | | |
 |---|---|
 | `GET/POST /api/route/` | `start`, `finish` (+ optional `corridor_miles`, 1–25, default 10) → JSON with route, stops, cost and GeoJSON map |
-| `GET /api/route/map/?start=..&finish=..` | Interactive map page (Leaflet + OpenStreetMap) with numbered fuel stops. URL is in `map.html_url` of the JSON |
+| `GET /api/route/map/?start=..&finish=..` | Interactive map page (Leaflet + Esri tiles) with numbered fuel stops. URL is in `map.html_url` of the JSON |
 | `GET /api/health/` | liveness + station count |
 | `GET /api/docs/` | **Swagger UI** (try the API in the browser) · `/api/redoc/` ReDoc · `/api/schema/` OpenAPI 3 |
 
